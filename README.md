@@ -1,8 +1,9 @@
-# UGV Test Car – Bluetooth LE Control with Sensors
+# BLE UGV Camera Car – Bluetooth LE Control, Sensors and ESP32-CAM Video
 
 An Arduino Uno ground vehicle driven from a Windows laptop over Bluetooth Low Energy.
-The car streams sensor readings (temperature, light, distance, motion) back to the laptop
-and stops on its own when it gets close to an obstacle.
+The car streams sensor readings (temperature, light, distance, motion) back to the laptop,
+stops on its own when it gets close to an obstacle, and sends live video from an
+ESP32-CAM over Wi-Fi.
 
 ## Features
 
@@ -13,6 +14,7 @@ and stops on its own when it gets close to an obstacle.
 - **Obstacle stop** – forward is blocked when something is closer than 20 cm
 - **Live sensor data** once per second: LM35, LDR, HC-SR04, MPU6050
 - **Safety stop** if the key is released or the Bluetooth link drops (0.6 s)
+- **Live video** from an ESP32-CAM over its own Wi-Fi (low-latency UDP stream)
 
 ## Repository contents
 
@@ -20,7 +22,10 @@ and stops on its own when it gets close to an obstacle.
 |---|---|
 | `sketch_nov29a/sketch_nov29a.ino` | Arduino Uno sketch (motors, sensors, obstacle stop) |
 | `ble_drive.py` | Laptop controller (Python, BLE via `bleak`) |
-| `requirements.txt` | Python dependencies |
+| `requirements.txt` | Python dependencies for the car controller |
+| `camera/esp32cam_udp_stream/esp32cam_udp_stream.ino` | ESP32-CAM sketch (Wi-Fi access point + UDP video stream) |
+| `camera/receiver.py` | Laptop video viewer for the ESP32-CAM stream |
+| `camera/requirements.txt` | Python dependencies for the video viewer |
 | `setup_venv.bat` | One-time setup: creates `.venv` and installs `bleak` |
 | `run_car.bat` | Starts the controller using `.venv` |
 | `proteus/UGV_car.pdsprj` | Proteus simulation / schematic |
@@ -37,6 +42,8 @@ and stops on its own when it gets close to an obstacle.
 - LDR (light sensor) + 10 kΩ resistor
 - HC-SR04 ultrasonic sensor (mounted at the front)
 - MPU6050 accelerometer / gyroscope
+- ESP32-CAM (AI Thinker) + ESP32-CAM-MB programmer board (or a USB-to-TTL adapter)
+- Separate 5 V, 2 A or more supply for the ESP32-CAM
 - Battery pack for the motors (7.4 V or more recommended)
 
 ## Pin connections
@@ -101,6 +108,77 @@ Baud rate: 9600.
 | A1 | LDR |
 | A4 | MPU6050 SDA |
 | A5 | MPU6050 SCL |
+
+## ESP32-CAM (video)
+
+The ESP32-CAM runs on its own: it creates its own Wi-Fi network and streams video
+straight to the laptop. In this version it is **not** wired to the Arduino UNO, so the
+car (Bluetooth) and the camera (Wi-Fi) work at the same time without affecting each other.
+
+### Wiring / power
+
+| ESP32-CAM pin | Connect to |
+|---|---|
+| 5V | + of a separate regulated **5 V, 2 A or more** supply |
+| GND | − of that supply |
+
+Leave the other pins unconnected and don't use the microSD slot.
+A weak supply makes the ESP32-CAM reset (`Brownout detector was triggered`).
+
+### Uploading the sketch
+
+1. Arduino IDE → **File → Preferences → Additional boards manager URLs**, add
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+2. **Tools → Board → Boards Manager** → install **esp32 by Espressif Systems**.
+3. Plug the ESP32-CAM onto the **ESP32-CAM-MB** board and connect it by USB.
+4. Open `camera/esp32cam_udp_stream/esp32cam_udp_stream.ino`, choose
+   **Tools → Board → AI Thinker ESP32-CAM** and the COM port, then **Upload**.
+   If the upload stops at `Connecting....`: hold **IO0** on the MB board, tap **RST**, release IO0.
+5. Serial Monitor at **115200** shows `UGV ESP32-CAM UDP STREAM` when it starts.
+
+With a USB-to-TTL adapter instead: 5V→5V, GND→GND, TX→U0R, RX→U0T, and IO0→GND only
+while uploading (remove it and press RST afterwards).
+
+### Viewing the video on the laptop
+
+1. Connect the laptop to the Wi-Fi **`ESP32-CAM-Stream`** (password `12345678`).
+   The ESP32-CAM is at `192.168.4.1`.
+2. Install the viewer's packages once (inside the `.venv`):
+   ```
+   pip install -r camera/requirements.txt
+   ```
+3. Run:
+   ```
+   python camera/receiver.py
+   ```
+   Press **q** in the video window to quit.
+
+Options: `--esp 192.168.4.1 --port 5004`, or `--headless` (no window, prints FPS only).
+
+### How the stream works
+
+- The laptop sends `HELLO` to `192.168.4.1:5004` every second.
+- The ESP32-CAM replies with JPEG frames split into UDP packets (RTP-style header
+  + offset + total length), so no laptop IP has to be set in the code.
+- If no `HELLO` arrives for 3 s, the camera pauses the stream.
+
+### Camera settings (top of the sketch)
+
+| Setting | Default | Effect |
+|---|---|---|
+| `ap_ssid` / `ap_password` | `ESP32-CAM-Stream` / `12345678` | Wi-Fi name and password – change the password |
+| `WIFI_CHANNEL` | 11 | Try 1, 6 or 11 if the video stutters |
+| `SOFT_FRAME_SIZE` | `FRAMESIZE_HQVGA` | Resolution for sensors without hardware JPEG (e.g. GC2145) |
+| `SOFT_JPEG_QUALITY` | 30 | Lower = smaller and faster |
+
+### Camera troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Keeps resetting, `Brownout detector was triggered` | Use a stronger 5 V supply / shorter, thicker cable |
+| `Camera init failed` | Re-seat the camera ribbon cable (open the latch, push in, close) |
+| `No packets yet` in `receiver.py` | Laptop isn't on the `ESP32-CAM-Stream` Wi-Fi |
+| Video stutters | Change `WIFI_CHANNEL`, lower the resolution or `SOFT_JPEG_QUALITY` |
 
 ## Proteus simulation
 
@@ -230,3 +308,4 @@ If no command arrives for 0.6 s, the car stops.
 - **One side doesn't turn** – raise `TURN_MIN_PWM`.
 - **Wheels hum but don't turn at speed 1** – raise the first values in `SPEEDS`.
 - **`Device not found`** – close Bluetooth LE Explorer and disconnect your phone from the module.
+- **Camera problems** – see [Camera troubleshooting](#camera-troubleshooting).
