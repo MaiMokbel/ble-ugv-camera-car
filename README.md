@@ -26,6 +26,7 @@ and stops on its own when it gets close to an obstacle.
 | `proteus/UGV_car.pdsprj` | Proteus simulation / schematic |
 | `proteus/ugv_test_1.hex` | Compiled firmware loaded into the Arduino UNO in Proteus |
 | `proteus/ugv_test_1/ugv_test_1.ino` | Source code of that HEX (stage-1 hardware/simulation test) |
+| `proteus/UltraSonicTEP.HEX` | Simulation model for the ultrasonic sensor (The Engineering Projects) |
 
 ## Hardware
 
@@ -103,9 +104,49 @@ Baud rate: 9600.
 
 ## Proteus simulation
 
-1. Open `proteus/UGV_car.pdsprj` in Proteus.
-2. Double-click the Arduino UNO, set **Program File** to `proteus/ugv_test_1.hex`, and set the clock to 16 MHz.
-3. Run the simulation.
+### Required Proteus libraries
+
+Some parts are not built into Proteus. Download them from the original sites and
+install them as described below. The library files are **not** included in this
+repo (they belong to their authors), except `proteus/UltraSonicTEP.HEX`, the
+ultrasonic sensor's simulation model, which is kept here for convenience.
+
+| Part | Source | Link |
+|---|---|---|
+| Arduino UNO | The Engineering Projects | [Arduino UNO Library for Proteus](https://www.theengineeringprojects.com/2015/12/arduino-uno-library-proteus.html) |
+| HC-SR04 ultrasonic sensor | The Engineering Projects | [Ultrasonic Sensor Library for Proteus](https://www.theengineeringprojects.com/?s=ultrasonic+sensor+library+for+proteus) |
+| MPU6050 | Electronics Tree | [MPU6050 Proteus Library](https://electronicstree.com/new-mpu6050-proteus-library/) |
+| ESP32-CAM | The Engineering Projects | [ESP32-CAM Library for Proteus](https://www.theengineeringprojects.com/?s=esp32+cam+library+for+proteus) |
+| DC motors | The Engineering Projects | [Motor libraries for Proteus](https://www.theengineeringprojects.com/?s=motor+library+for+proteus) |
+
+More libraries: [Electronics Tree – Proteus libraries](https://electronicstree.com/free-proteus-8-libraries/)
+
+The LM35, LDR (light-dependent resistor) and resistors / potentiometers are standard
+Proteus parts.
+
+### Installing a library in Proteus 8
+
+1. **Close Proteus.**
+2. Unzip the download. It usually contains `.LIB` + `.IDX` files (the parts) and
+   sometimes `.HEX` / `.MDF` files (simulation models).
+3. Copy the **`.LIB` and `.IDX`** files into the Proteus **LIBRARY** folder.
+4. Copy the **`.HEX` / `.MDF`** model files into the Proteus **MODELS** folder.
+5. The folders are in one of these places (depends on the installation):
+   - `C:\ProgramData\Labcenter Electronics\Proteus 8 Professional\LIBRARY` and `...\MODELS`
+     (`ProgramData` is hidden – paste the path into File Explorer's address bar)
+   - `C:\Program Files (x86)\Labcenter Electronics\Proteus 8 Professional\LIBRARY` and `...\MODELS`
+6. Open Proteus, press **P** (Pick Devices) and search for the part, e.g. `Arduino`,
+   `Ultrasonic`, `MPU6050`.
+
+### Running the simulation
+
+1. Install the libraries above.
+2. Open `proteus/UGV_car.pdsprj`.
+3. Double-click the **Arduino UNO** → **Program File** → choose `proteus/ugv_test_1.hex`
+   (clock 16 MHz).
+4. Double-click the **ultrasonic sensor** → **Program File** → choose `proteus/UltraSonicTEP.HEX`.
+   Its **TestPin** sets the simulated distance – connect it to a potentiometer and turn it to move the "obstacle".
+5. Press **Play** (bottom-left).
 
 To simulate the main car code instead, open `sketch_nov29a` in the Arduino IDE, use
 **Sketch → Export Compiled Binary**, and load the `.hex` it creates in `sketch_nov29a/build/`.
