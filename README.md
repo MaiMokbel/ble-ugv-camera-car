@@ -309,3 +309,4 @@ If no command arrives for 0.6 s, the car stops.
 - **Wheels hum but don't turn at speed 1** – raise the first values in `SPEEDS`.
 - **`Device not found`** – close Bluetooth LE Explorer and disconnect your phone from the module.
 - **Camera problems** – see [Camera troubleshooting](#camera-troubleshooting).
+lily 
